@@ -1,0 +1,472 @@
+package entities;
+
+import static utils.Constants.PlayerConstants.*;
+import static utils.Constants.*;
+import static utils.HelpMethods.*;
+
+import java.awt.Color;
+import java.awt.Graphics;
+import java.awt.Point;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+
+import audio.AudioPlayer;
+import gamestates.Playing;
+import main.Game;
+import utils.LoadSave;
+
+public class Player extends Entity {
+	// Animation
+	private BufferedImage[][] animations;
+	private int aniSpeed = 20;
+	private boolean left, right, jump;
+	private boolean moving = false, attacking = false;
+	private int[][] lvlData;
+	private float xDrawOffset = 17 * Game.SCALE;
+	private float yDrawOffset = 7 * Game.SCALE;
+
+	// Jumping /Gravity
+	private float jumpSpeed = -2.25f * Game.SCALE;
+	private float fallSpeedAfterCollision = 0.5f * Game.SCALE;
+
+	// Status Bar UI
+	private BufferedImage statusBarImg;
+
+	private int statusBarWidth = (int) (192 * Game.SCALE);
+	private int statusBarHeight = (int) (58 * Game.SCALE);
+	private int statusBarX = (int) (10 * Game.SCALE);
+	private int statusBarY = (int) (10 * Game.SCALE);
+
+	private int healthBarWidth = (int) (150 * Game.SCALE);
+	private int healthBarHeight = (int) (4 * Game.SCALE);
+	private int healthBarXStart = (int) (34 * Game.SCALE);
+	private int healthBarYStart = (int) (14 * Game.SCALE);
+	private int healthWidth = healthBarWidth;
+
+	private int powerBarWidth = (int) (104 * Game.SCALE);
+	private int powerBarHeight = (int) (2 * Game.SCALE);
+	private int powerBarXStart = (int) (44 * Game.SCALE);
+	private int powerBarYStart = (int) (34 * Game.SCALE);
+	private int powerWidth = powerBarWidth;
+	private int powerMaxValue = 200;
+	private int powerValue = powerMaxValue;
+
+	private int flipX = 0;
+	private int flipW = 1;
+
+	private boolean attackChecked;
+	private Playing playing;
+
+	private int tileY = 0;
+	private boolean powerAttackActive;
+	private int powerAttackTick;
+	private int powerGrowSpeed = 15;
+	private int powerGrowTick;
+
+	public Player(float x, float y, int width, int height, Playing playing) {
+		super(x, y, width, height);
+		this.playing = playing;
+		this.state = IDLE;
+		this.maxHealth = 100;
+		this.currentHealth = maxHealth;
+		this.walkSpeed = Game.SCALE * 1.0f;
+		loadAnimations();
+		initHitbox(16, 28);
+		initAttackBox();
+	}
+
+	public void setSpawn(Point spawn) {
+		this.x = spawn.x;
+		this.y = spawn.y;
+		hitbox.x = x;
+		hitbox.y = y;
+	}
+
+	private void initAttackBox() {
+		attackBox = new Rectangle2D.Float(x, y, (int) (20 * Game.SCALE), (int) (25 * Game.SCALE));
+		resetAttackBox();
+	}
+
+	public void update() { // updates the player position and animation
+		updateHealthBar();
+		updatePowerBar();
+
+		if (currentHealth <= 0) {
+			if (state != DEAD) {
+				state = DEAD;
+				aniTick = 0;
+				aniIndex = 0;
+				playing.setPlayerDying(true);
+				playing.getGame().getAudioPlayer().playEffect(AudioPlayer.DIE);
+			} else if (aniIndex == GetSpriteAmount(DEAD) - 1 && aniTick >= aniSpeed - 1) {
+				playing.setGameOver(true);
+				playing.getGame().getAudioPlayer().stopSong();
+				playing.getGame().getAudioPlayer().playEffect(AudioPlayer.GAMEOVER);
+			} else {
+				updateAnimTick();
+			}
+			return;
+		}
+		updateAttackBox();
+
+		updatePos();
+		if (moving) {
+			checkPotionTouched();
+			checkSpikesTouched();
+			if (powerAttackActive) {
+				powerAttackTick++;
+				if (powerAttackTick >= 35) {
+					powerAttackTick = 0;
+					powerAttackActive = false;
+				}
+			}
+		}
+		if (attacking || powerAttackActive) {
+			checkAttack();
+		}
+		updateAnimTick();
+		setAnimation();
+
+	}
+
+	private void checkSpikesTouched() {
+		playing.checkSpikesTouched(this);
+	}
+
+	private void checkPotionTouched() {
+		playing.checkPotionTouched(hitbox);
+	}
+
+	private void checkAttack() {
+		if (attackChecked || aniIndex != 1) {
+			return;
+		}
+		attackChecked = true;
+
+		if (powerAttackActive) {
+			attackChecked = false;
+		}
+
+		playing.checkEnemyHit(attackBox);
+		playing.checkObjectHit(attackBox);
+		playing.getGame().getAudioPlayer().playAttackSound();
+	}
+
+	private void updateAttackBox() {
+		if (right && left) {
+			if (flipW == 1) {
+				attackBox.x = hitbox.x + hitbox.width + (int) (Game.SCALE * 10);
+			} else {
+				attackBox.x = hitbox.x - 10 - hitbox.width - (int) (Game.SCALE * 10);
+			}
+		} else if (right || (powerAttackActive && flipW == 1)) {
+			attackBox.x = hitbox.x + hitbox.width + (int) (Game.SCALE * 10);
+		} else if (left || (powerAttackActive && flipW == -1)) {
+			attackBox.x = hitbox.x - 10 - hitbox.width - (int) (Game.SCALE * 10);
+		}
+		attackBox.y = hitbox.y - 10 + (Game.SCALE * 10);
+	}
+
+	private void updateHealthBar() {
+		healthWidth = (int) ((currentHealth / (float) maxHealth) * healthBarWidth);
+	}
+
+	private void updatePowerBar() {
+		powerWidth = (int) ((powerValue / (float) powerMaxValue) * powerBarWidth);
+
+		powerGrowTick++;
+		if (powerGrowTick >= powerGrowSpeed) {
+			powerGrowTick = 0;
+			changePower(1);
+		}
+	}
+
+	public void render(Graphics g, int lvlOffset) { // renders the character
+		g.drawImage(animations[state][aniIndex], (int) (hitbox.x - xDrawOffset) - lvlOffset + flipX,
+				(int) (hitbox.y - yDrawOffset), width * flipW, height, null);
+//		drawHitbox(g, lvlOffset);
+//		drawAttackBox(g, lvlOffset);
+		drawUI(g);
+	}
+
+	private void drawUI(Graphics g) {
+		// bg ui
+		g.drawImage(statusBarImg, statusBarX, statusBarY, statusBarWidth, statusBarHeight, null);
+
+		// health
+		g.setColor(Color.red);
+		g.fillRect(healthBarXStart + statusBarX, healthBarYStart + statusBarY, healthWidth, healthBarHeight);
+
+		// power
+		g.setColor(Color.cyan);
+		g.fillRect(powerBarXStart + statusBarX, powerBarYStart + statusBarY, powerWidth, powerBarHeight);
+	}
+
+	private void updateAnimTick() { // updates the animation tick
+
+		aniTick++;
+		if (aniTick >= aniSpeed) {
+			aniTick = 0;
+			aniIndex++;
+			if (aniIndex >= GetSpriteAmount(state)) {
+				aniIndex = 0;
+				attacking = false;
+				attackChecked = false;
+			}
+		}
+
+	}
+
+	private void setAnimation() { // sets the player animation
+		int startAni = state;
+		aniSpeed = 20;
+		if (moving) {
+			state = RUNNING;
+		} else {
+			state = IDLE;
+			aniSpeed = 35;
+		}
+
+		if (inAir) {
+			if (airSpeed < 0) {
+				state = FLIP;
+			} else {
+				state = FALL;
+			}
+
+		}
+
+		if (powerAttackActive) {
+			state = ATTACK_2;
+			aniIndex = 1;
+			aniTick = 0;
+			return;
+		}
+
+		if (attacking) {
+			aniSpeed = 20;
+			state = ATTACK_1;
+			if (startAni != ATTACK_1) {
+				aniIndex = 1;
+				aniTick = 0;
+				return;
+			}
+		}
+
+		if (startAni != state) {
+			resetAniTick();
+		}
+
+	}
+
+	private void resetAniTick() { // to avoid malfunction animations
+		aniTick = 0;
+		aniIndex = 0;
+	}
+
+	private void updatePos() { // updates the position of player
+		moving = false;
+
+		if (jump) {
+			jump();
+		}
+//		if (!left && !right && !inAir) {
+//			return;
+//		}
+		if (!inAir) {
+			if (!powerAttackActive) {
+				if ((!left && !right) || (right && left)) {
+					return;
+				}
+			}
+		}
+
+		float xSpeed = 0;
+
+		if (left && !right) {
+			xSpeed -= walkSpeed;
+			flipX = width;
+			flipW = -1;
+		}
+		if (right && !left) {
+			xSpeed += walkSpeed;
+			flipX = 0;
+			flipW = 1;
+		}
+
+		if (powerAttackActive) {
+			if ((!left && !right) || (left && right)) {
+				if (flipW == -1) {
+					xSpeed = -walkSpeed;
+				} else {
+					xSpeed = walkSpeed;
+				}
+			}
+
+			xSpeed *= 3;
+		}
+
+		if (!inAir) {
+			if (!IsEntityOnFloor(hitbox, lvlData)) {
+				inAir = true;
+			}
+		}
+
+		if (inAir && !powerAttackActive) {
+
+			if (CanMoveHere(hitbox.x, hitbox.y + airSpeed, hitbox.width, hitbox.height, lvlData)) {
+				hitbox.y += airSpeed;
+				airSpeed += GRAVITY;
+				updateXPos(xSpeed);
+			} else {
+				hitbox.y = GetEntityYPosUnderRoofOrAboveFloor(hitbox, airSpeed);
+				if (airSpeed > 0) {// check if you hit the floor
+					resetInAir();
+				} else {// check if you hit the roof
+					airSpeed = fallSpeedAfterCollision;
+				}
+				updateXPos(xSpeed);
+			}
+
+		} else {
+			updateXPos(xSpeed);
+		}
+		moving = true;
+	}
+
+	private void jump() {
+		if (inAir) {
+			return;
+		}
+		playing.getGame().getAudioPlayer().playEffect(AudioPlayer.JUMP);
+		inAir = true;
+		airSpeed = jumpSpeed;
+	}
+
+	private void resetInAir() {
+		inAir = false;
+		airSpeed = 0;
+
+	}
+
+	private void updateXPos(float xSpeed) {
+		if (CanMoveHere(hitbox.x + xSpeed, hitbox.y, hitbox.width, hitbox.height, lvlData)) {
+			hitbox.x += xSpeed;
+		} else {
+			hitbox.x = GetEntityXPosNextToWall(hitbox, xSpeed);
+			if (powerAttackActive) {
+				powerAttackActive = false;
+				powerAttackTick = 0;
+			}
+		}
+	}
+
+	public void changeHealth(int value) {
+		currentHealth += value;
+
+		if (currentHealth <= 0) {
+			currentHealth = 0;
+			// gameOver();
+		} else if (currentHealth >= maxHealth) {
+			currentHealth = maxHealth;
+		}
+	}
+
+	public void kill() {
+		currentHealth = 0;
+	}
+
+	public void changePower(int value) {
+		powerValue += value;
+		if (powerValue >= powerMaxValue) {
+			powerValue = powerMaxValue;
+		} else if (powerValue <= 0) {
+			powerValue = 0;
+		}
+	}
+
+	private void loadAnimations() {
+
+		BufferedImage img = LoadSave.GetSpriteAtlas(LoadSave.PLAYER_ATLAS);
+
+		animations = new BufferedImage[17][7];
+		for (int j = 0; j < animations.length; j++)
+			for (int i = 0; i < animations[j].length; i++)
+				animations[j][i] = img.getSubimage(i * 50, j * 37, 50, 37);
+
+		statusBarImg = LoadSave.GetSpriteAtlas(LoadSave.STATUS_BAR);
+	}
+
+	public void loadLvlData(int[][] lvlData) {
+		this.lvlData = lvlData;
+		if (!IsEntityOnFloor(hitbox, lvlData)) {
+			inAir = true;
+		}
+	}
+
+	public void resetDirBooleans() { // resets direction if outside the window
+		left = false;
+		right = false;
+	}
+
+	public void setAttack(boolean attacking) { // setter of attack
+		this.attacking = attacking;
+	}
+
+	public boolean isLeft() {
+		return left;
+	}
+
+	public void setLeft(boolean left) {
+		this.left = left;
+	}
+
+	public boolean isRight() {
+		return right;
+	}
+
+	public void setRight(boolean right) {
+		this.right = right;
+	}
+
+	public void setJump(boolean jump) {
+		this.jump = jump;
+	}
+
+	public void resetAll() {
+		resetDirBooleans();
+		inAir = false;
+		attacking = false;
+		moving = false;
+		airSpeed = 0f;
+		state = IDLE;
+		currentHealth = maxHealth;
+		powerValue = powerMaxValue;
+		hitbox.x = x;
+		hitbox.y = y;
+		resetAttackBox();
+
+		if (!IsEntityOnFloor(hitbox, lvlData)) {
+			inAir = true;
+		}
+	}
+	
+	private void resetAttackBox() {
+		if (flipW == 1) {
+			attackBox.x = hitbox.x + hitbox.width + (int) (Game.SCALE * 10);
+		} else {
+			attackBox.x = hitbox.x - 10 - hitbox.width - (int) (Game.SCALE * 10);
+		}
+	}
+
+	public void powerAttack() {
+		if (powerAttackActive) {
+			return;
+		}
+		if (powerValue >= 60) {
+			powerAttackActive = true;
+			changePower(-60);
+		}
+	}
+
+}

@@ -1,0 +1,7 @@
+// Module disabled for VS Code compatibility
+// Uncomment if you need module support
+/*
+module Platformer {
+	requires java.desktop;
+}
+*/
