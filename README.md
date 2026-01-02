@@ -1,99 +1,93 @@
-# Platformer Game
+# Boneyard Forest - 2D Platformer Game
 
-A 2D platformer game built with Java and Swing.
+A 2D platformer game I made using Java and Swing. The game is set in a dark forest where you fight skeletons and avoid traps while trying to complete each level.
 
-## Prerequisites
+## About the Project
 
-- Java JDK 25 (installed at: `C:\Program Files\Java\jdk-25`)
-- VS Code with Extension Pack for Java
+This is a side-scrolling platformer where the player can move around, jump, attack enemies, and collect potions. I made this to practice object-oriented programming and learn more about how games actually work. 
 
-## How to Run
+I built everything from scratch using Java - the game loop, collision detection, enemy AI, and all the rendering. The code is organized into different packages based on what they do (entities, game states, levels, etc.) which made it easier to work on different parts without breaking things.
 
-### Option 1: Using Batch Files (Easiest)
-1. Double-click `compile_and_run.bat` to compile and run the game
-2. Or double-click `run_game.bat` if already compiled
+## What's in the Game
 
-### Option 2: Using VS Code
-1. Open this folder in VS Code
-2. Open `src/main/Main.java`
-3. Click the "Run" button above the `main` method
-4. Or press `F5` to debug
-
-### Option 3: Using Terminal in VS Code
-```powershell
-# Set Java environment
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-25"
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-
-# Compile
-javac -d bin -sourcepath src (Get-ChildItem -Path src -Recurse -Filter *.java).FullName
-
-# Run
-java -cp "bin;res" main.Main
-```
-
-## Permanent Java Setup
-
-To add Java to your system PATH permanently:
-
-1. Press `Win + X` and select "System"
-2. Click "Advanced system settings"
-3. Click "Environment Variables"
-4. Under "System variables", find "Path" and click "Edit"
-5. Click "New" and add: `C:\Program Files\Java\jdk-25\bin`
-6. Click "OK" on all windows
-7. Restart VS Code
-
-## Controls
-
-- **A/D**: Move left/right
-- **Space**: Jump
-- **Left Click**: Attack
-- **Right Click**: Power Attack
-- **ESC**: Pause menu
-
-## Game Features
-
+**Gameplay Features:**
+- Player movement with jumping and attacking
+- Enemy skeletons that patrol and chase the player
+- Health potions and power potions you can collect
+- Spikes and other hazards
 - Multiple levels
-- Enemy AI (Skeletons)
-- Power-ups (Health and Power potions)
-- Attack combos
+- Combo attacks (normal and power attack)
+
+**Technical Stuff:**
+- Built with pure Java (no game engines)
+- Uses object-oriented principles like inheritance and polymorphism
+- Game state system for menu, playing, paused, and game over screens
+- Custom collision detection for platforms and entities
+- Sprite animations using sprite sheets
 - Background music and sound effects
 - Pause menu with volume controls
 
-## Project Structure
+## Controls
+
+- **A/D** - Move left and right
+- **Spacebar** - Jump
+- **Left Click** - Attack
+- **Right Click** - Power Attack
+- **ESC** - Pause
+
+## How to Run
+
+You need Java JDK 11 or higher installed.
+
+Easiest way is to just double-click one of these:
+- `compile_and_run.bat` - compiles everything and runs the game
+- `run_game.bat` - runs the game (if you already compiled it)
+
+Or you can compile and run manually:
+```bash
+javac -d bin -sourcepath src src/main/Main.java
+java -cp "bin;res" main.Main
+```
+
+## Project Architecture
 
 ```
-Platformer/
-├── src/              # Java source files
-│   ├── main/        # Main game classes
-│   ├── entities/    # Player and enemies
-│   ├── gamestates/  # Game state management
-│   ├── levels/      # Level management
-│   ├── objects/     # Game objects (potions, spikes, etc.)
-│   ├── ui/          # UI components
-│   ├── utils/       # Utility classes
-│   ├── Inputs/      # Input handlers
-│   └── audio/       # Audio player
-├── res/             # Resources (images, sounds, levels)
-└── bin/             # Compiled classes (generated)
+src/
+├── main/           - Entry point and core game loop
+├── entities/       - Player, enemies, and entity management
+├── gamestates/     - State pattern implementation
+├── levels/         - Level loading and management
+├── objects/        - Interactive game objects (potions, spikes, containers)
+├── ui/             - User interface components and overlays
+├── Inputs/         - Keyboard and mouse input handlers
+├── audio/          - Audio playback system
+└── utils/          - Helper classes and constants
 ```
 
-## Troubleshooting
+## What I Learned
 
-**Error: "java is not recognized"**
-- Make sure Java is installed and added to PATH (see Permanent Java Setup above)
+Through this project, I gained hands-on experience with:
+- Implementing design patterns in real-world applications (State, Manager, Factory patterns)
+- Game development fundamentals (game loops, delta time, sprite animations)
+- Optimizing rendering performance in Java
+- Debugging complex interactions between game systems
+- Structuring large codebases for maintainability
+is project helped me understand:
+- How to use design patterns (State pattern for game states, managers for enemies and objects)
+- Game loops and how to make things run at consistent frame rates
+- Collision detection and physics
+- Working with sprite sheets and animations
+- How to structure a larger project so it doesn't become messy
+- Debugging when multiple systems interact with each other
 
-**VS Code shows errors but game runs**
-- Run: `Ctrl+Shift+P` → "Java: Clean Java Language Server Workspace"
-- Reload VS Code
+## Things I Want to Add
 
-**Game doesn't start**
-- Make sure the `res` folder contains all game assets
-- Check that the `bin` folder exists and contains compiled classes
+- More enemy types and maybe a boss fight
+- Additional levels with different themes
+- Save/load system
+- Better animations
+- More sound effects
 
 ## Notes
 
-- Originally created in Eclipse IDE
-- Migrated to VS Code
-- `module-info.java` has been disabled for VS Code compatibility
+I originally made this in Eclipse on year 2023-2024 but moved it to VS Code now for portfolio. The game uses only standard Java libraries (Swing and AWT) so it should run anywhere Java is installed without needing to download anything extra.
